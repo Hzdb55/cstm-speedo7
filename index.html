@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>POLN Cluster</title>
+<style>
+body{margin:0;background:transparent;overflow:hidden;font-family:Bahnschrift,'Arial Narrow',Arial,sans-serif;font-weight:700;user-select:none}
+#hud{position:fixed;right:45px;bottom:50px;width:760px;height:340px;transform-origin:bottom right;cursor:move;touch-action:none}
+svg{width:100%;height:100%;overflow:visible;fill:#fff;text-anchor:middle;font-style:italic}
+.dim{fill:#aab0ba;font-size:11px;letter-spacing:1.5px}.needle{fill:#ff2430}
+.icon{fill:none;stroke:#ffffff30;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon.on{stroke:#35e05a}.icon.high{stroke:#4da3ff}.icon.warn{stroke:#ff3030;animation:blink .8s steps(1) infinite}
+.turn{fill:#ffffff25}.turn.on{fill:#35e05a;animation:blink .8s steps(1) infinite}
+#lamp{fill:#3a0d10}.redline #lamp{fill:#ff2430;animation:blink .25s steps(1) infinite}
+#boot{display:none}.hello #boot{display:inline;animation:tutup 3.4s forwards}
+.hello #side{animation:muncul 3.4s both}.hello .icon{stroke:#ffb020}
+.spin{fill:none;stroke:#ff2430;stroke-width:5;stroke-linecap:round;stroke-dasharray:100}
+.thin{fill:none;stroke:#fff;stroke-width:1;stroke-dasharray:2 8;transform-origin:380px 170px}
+.streak{stroke:#ff2430;stroke-width:3;stroke-linecap:round;opacity:0}
+.letter{font-size:66px}.sub{font-size:14px;letter-spacing:7px}.under{stroke:#ff2430;stroke-width:4;stroke-dasharray:100}
+.hello .spin{animation:isi 1.1s ease-in-out both}.hello .thin{animation:putar 3.4s linear}
+.hello .letter{animation:huruf .5s cubic-bezier(.2,1.7,.4,1) both}.hello .sub{animation:renggang .8s 1.9s both}
+.hello .under{animation:isi .5s 1.8s both}.hello .streak{animation:lesat .5s ease-in both}.hello .pre{animation:denyut 1.1s both}
+.pre{opacity:0;font-size:15px;letter-spacing:5px}
+@keyframes tutup{0%,85%{opacity:1}100%{opacity:0}}
+@keyframes muncul{0%,82%{opacity:0}100%{opacity:1}}
+@keyframes isi{from{stroke-dashoffset:100}}
+@keyframes putar{to{transform:rotate(200deg)}}
+@keyframes huruf{from{opacity:0;transform:translate(-60px,-30px)}}
+@keyframes renggang{from{opacity:0;letter-spacing:20px}}
+@keyframes lesat{0%{opacity:0;transform:translateX(-160px)}50%{opacity:1}100%{opacity:0;transform:translateX(200px)}}
+@keyframes denyut{30%,70%{opacity:1}100%{opacity:0}}
+@keyframes blink{50%{opacity:.2}}
+</style></head><body>
+<div id="hud"><svg viewBox="0 0 760 340">
+<defs><linearGradient id="krom" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#555a63"/><stop offset=".6" stop-color="#cfd3da"/><stop offset="1" stop-color="#2c2f35"/></linearGradient>
+<linearGradient id="abu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a9099"/><stop offset="1" stop-color="#34373e"/></linearGradient></defs>
+<g id="side"></g><g id="dials"></g>
+<path class="turn" id="left" d="M212 40l20-15v9h20v12h-20v9z"/><path class="turn" id="right" d="M548 40l-20-15v9h-20v12h20v9z"/>
+<g id="boot"><circle cx="380" cy="170" r="156" fill="#050507"/><circle class="thin" cx="380" cy="170" r="143"/>
+<circle class="spin" pathLength="100" cx="380" cy="170" r="132" transform="rotate(90 380 170)"/>
+<text class="pre" x="382" y="175">IGNITION</text><path class="streak" style="animation-delay:1.00s" d="M270 120h90"/><path class="streak" style="animation-delay:1.07s" d="M300 142h90"/><path class="streak" style="animation-delay:1.14s" d="M270 164h90"/><path class="streak" style="animation-delay:1.21s" d="M300 186h90"/><path class="streak" style="animation-delay:1.28s" d="M270 208h90"/><path class="streak" style="animation-delay:1.35s" d="M300 230h90"/><text class="letter" style="animation-delay:1.15s" x="314" y="190">P</text><text class="letter" style="animation-delay:1.29s" x="358" y="190">O</text><text class="letter" style="animation-delay:1.43s" x="402" y="190">L</text><text class="letter" style="animation-delay:1.57s" x="446" y="190">N</text>
+<path class="under" pathLength="100" d="M300 205H462"/><text class="sub" x="383" y="232">WELCOME DRIVER</text></g>
+</svg></div>
+<script>
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const clamp = (v, a = 0, b = 1) => Math.min(Math.max(Number(v) || 0, a), Math.max(a, b));
+
+/* ---------- dial ---------- */
+const P = (cx, cy, deg, r) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+const arc = (cx, cy, r, a, b, col, w) => `<path fill="none" stroke="${col}" stroke-width="${w}" d="M${P(cx, cy, a, r)} A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${P(cx, cy, b, r)}"/>`;
+const tick = (cx, cy, deg, r1, r2, w, col = '#fff') => { const [a, b] = P(cx, cy, deg, r1), [c, d] = P(cx, cy, deg, r2); return `<line stroke="${col}" stroke-width="${w}" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`; };
+const txt = (cx, cy, deg, r, t, size) => { const [x, y] = P(cx, cy, deg, r); return `<text x="${x}" y="${y + size / 3}" style="font-size:${size}px">${t}</text>`; };
+const face = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#06070af2" stroke="url(#krom)" stroke-width="6"/><circle cx="${cx}" cy="${cy}" r="${r - 8}" fill="none" stroke="#ffffff18"/>`;
+const R0 = 90, RS = 240, S0 = 35, SS = 260;
+// speed (kiri)
+let s = face(130, 195, 125);
+for (let v = 0; v <= 160; v += 5) s += tick(130, 195, S0 + SS * v / 160, 114, v % 20 ? 108 : 101, v % 20 ? 1 : 2.5);
+for (let v = 0; v <= 160; v += 20) s += txt(130, 195, S0 + SS * v / 160, 86, v, 16);
+s += '<text class="dim" x="180" y="185">MPH</text>';
+// layar info (kanan)
+s += face(630, 195, 125) + '<text class="dim" x="630" y="102">VEHICLE STATUS</text><path stroke="#ff2430" stroke-width="2" d="M575 110H685"/>'
+  + '<g id="fbar"></g><g id="hbar"></g><text class="dim" x="592" y="240">FUEL</text><text id="fuel" x="592" y="256">0%</text><text class="dim" x="668" y="240">HEALTH</text><text id="health" x="668" y="256">100%</text>'
+  + '<text class="dim" x="630" y="279" id="odometer">ODO 0.0 MI</text><text class="dim" x="630" y="297">TOP <tspan id="unit2">0</tspan> MPH</text>';
+$('side').innerHTML = s;
+// tachometer (tengah)
+let t = face(380, 170, 160) + arc(380, 170, 122, R0, R0 + RS, 'url(#abu)', 46) + arc(380, 170, 148, R0, R0 + RS, '#fff', 1.5) + arc(380, 170, 144, R0 + RS * 7.5 / 9, R0 + RS, '#ff2430', 9);
+for (let i = 0; i <= 90; i++) t += tick(380, 170, R0 + RS * i / 90, 148, i % 10 ? (i % 5 ? 141 : 137) : 132, i % 10 ? 1 : 3, i > 75 ? '#ff6a70' : '#fff');
+for (let i = 0; i <= 9; i++) t += txt(380, 170, R0 + RS * i / 9, 114, i, 27);
+t += '<text class="dim" x="380" y="121">x1000 r/min</text><circle id="lamp" cx="380" cy="137" r="8"/>'
+  + '<text id="speed" x="452" y="200" style="font-size:52px">0</text><text class="dim" x="454" y="217">MPH</text>'
+  + '<text class="dim" x="426" y="248">GEAR</text><text id="gear" x="468" y="253" style="font-size:30px">R</text>';
+// ikon indikator
+const icon = (id, x, y, d) => `<g class="icon" id="${id}" transform="translate(${x} ${y})">${d}</g>`;
+s = '';
+t += '';
+const icons = icon('headlights', 82, 150, '<path d="M10 3c10 0 12 14 0 14z M6 5H0 M6 10H0 M6 15H0"/>')
+  + icon('engine', 116, 150, '<path d="M3 8h4V5h8l3 3h3v10h-9l-3-3H3z M9 2h6 M12 2v3 M0 8v8 M0 12h3 M24 9v8"/>')
+  + icon('seatbelts', 154, 149, '<circle cx="11" cy="3" r="3"/><path d="M4 21v-7q0-5 7-5t7 5v7 M5 11l12 10"/>')
+  + icon('lock', 119, 224, '<rect x="3" y="11" width="16" height="12" rx="2"/><path id="shackle" d="M6 11V7a5 5 0 0 1 10 0v4"/>');
+$('side').insertAdjacentHTML('beforeend', icons);
+const needle = (cx, cy, id, len, hub) => `<path class="needle" id="${id}needle" d="M${cx - 18} ${cy - 3.5}L${cx + len} ${cy - .7}V${cy + .7}L${cx - 18} ${cy + 3.5}Z"/><circle cx="${cx}" cy="${cy}" r="${hub}" fill="#0b0c10" stroke="url(#krom)" stroke-width="3"/>`;
+$('side').insertAdjacentHTML('beforeend', needle(130, 195, 'spd', 108, 14));
+$('dials').innerHTML = t + needle(380, 170, 'rpm', 140, 22);
+function segments(id, x, v) {
+    $(id).innerHTML = Array.from({ length: 10 }, (_, i) => `<path d="M${x} ${218 - i * 10}h24l-3 7h-24z" fill="${i < Math.round(v * 10) ? (v < 0.25 ? '#ff2430' : '#e6e9ef') : '#ffffff1c'}"/>`).join('');
+}
+segments('fbar', 582, 0); segments('hbar', 658, 1);
+
+// Door lock: server harus memanggil setDoorLock(true/false)
+let topMph = 0;
+function setDoorLock(state) {
+    const locked = !!Number(state);
+    ic('lock', 'on', locked); ic('lock', 'warn', !locked);
+    $('shackle').setAttribute('d', locked ? 'M6 11V7a5 5 0 0 1 10 0v4' : 'M6 11V7a5 5 0 0 1 10 0');
+}
+
+/* ---------- data ---------- */
+function glide() {
+    let from = 0, to = 0, start = 0, dur = 1;
+    const at = now => from + (to - from) * clamp((now - start) / dur);
+    at.set = v => { const now = performance.now(); from = at(now); dur = clamp(now - start, 60, 300); to = v; start = now; };
+    return at;
+}
+const rpmGlide = glide(), spdGlide = glide();
+let engineOn = false, belt = false, speedMode = 1, rpm = 0, introAt = -1e9;
+const ic = (id, cls, on) => $(id).classList.toggle(cls, !!on);
+function beltLight() { ic('seatbelts', 'on', belt); ic('seatbelts', 'warn', engineOn && !belt); }
+function setEngine(state) {
+    const was = engineOn; engineOn = !!state;
+    ic('engine', 'on', engineOn);
+    if (engineOn && !was) { welcome(); tings = 0; }
+    beltLight();
+}
+function setSpeed(v) {
+    const mph = (Number(v) || 0) * 2.236936;
+    $('speed').textContent = Math.round(mph); topMph = Math.max(topMph, Math.round(mph)); $('unit2').textContent = topMph; spdGlide.set(clamp(mph / 160));
+}
+function setRPM(v) { rpm = clamp(v); rpmGlide.set(rpm); $('hud').classList.toggle('redline', rpm >= 0.85); }
+function setFuel(v) { v = clamp(v); $('fuel').textContent = Math.round(v * 100) + '%'; segments('fbar', 582, v); }
+function setHealth(v) { v = clamp(v); $('health').textContent = Math.round(v * 100) + '%'; segments('hbar', 658, v); }
+function setGear(g) { $('gear').textContent = Number(g) === 0 ? 'R' : g; }
+function setHeadlights(s) { ic('headlights', 'on', s === 1); ic('headlights', 'high', s === 2); }
+function setLeftIndicator(s) { ic('left', 'on', s); }
+function setRightIndicator(s) { ic('right', 'on', s); }
+function setSeatbelts(s) { if (belt !== !!s) tings = 0; belt = !!s; beltLight(); }
+function setSpeedMode() { speedMode = 1; }   // dikunci MPH
+function setOdometer(d) { $('odometer').textContent = 'ODO ' + (Number(d) || 0).toFixed(1) + ' MI'; }
+
+/* ---------- welcome + sapuan jarum ---------- */
+function welcome() {
+    const now = performance.now();
+    if (now - introAt < 5000) return;
+    introAt = now; $('hud').classList.remove('hello'); void $('hud').offsetWidth; $('hud').classList.add('hello');
+    setTimeout(() => $('hud').classList.remove('hello'), 5100);
+}
+function frame(now) {
+    const t = now - introAt;
+    const real = performance.now();
+    let a = rpmGlide(real), b = spdGlide(real);
+    if (t < 3300) a = b = 0;                                        // tulisan Welcome
+    else if (t < 5100) a = b = Math.sin((t - 3300) / 1800 * Math.PI); // 0 -> max -> 0
+    $('rpmneedle').setAttribute('transform', `rotate(${R0 + RS * a} 380 170)`);
+    $('spdneedle').setAttribute('transform', `rotate(${S0 + SS * b} 130 195)`);
+    requestAnimationFrame(frame);
+}
+
+/* ---------- bunyi ting seatbelt ---------- */
+let audio, tings = 0, played = 0;
+function ting() {
+    audio = audio || new AudioContext(); audio.resume();
+    const t = audio.currentTime;
+    [[1046, 0.12], [2093, 0.03]].forEach(([freq, vol]) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol * clamp(q.has('volume') ? q.get('volume') : 1), t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.85);
+    });
+    played++;
+}
+setInterval(() => {   // maksimal 20 ting (±30 detik) supaya tidak mengganggu
+    if (engineOn && !belt && tings < 20 && performance.now() - introAt > 5100) { tings++; ting(); }
+}, 1400);
+
+/* ---------- geser, resize, posisi ---------- */
+const hud = $('hud');
+const num = (k, d) => q.has(k) && isFinite(+q.get(k)) ? +q.get(k) : d;
+const base = { s: num('size', 0.9), x: num('x', 45), y: num('y', 50) };
+const key = 'poln-pos' + location.search;
+let pos = { ...base }, drag = null;
+try { pos = { ...base, ...JSON.parse(localStorage.getItem(key)) }; } catch (e) {}
+function apply() {
+    pos.s = clamp(pos.s, 0.5, 2);
+    pos.x = clamp(pos.x, 0, innerWidth - 760 * pos.s);
+    pos.y = clamp(pos.y, 0, innerHeight - 340 * pos.s);
+    Object.assign(hud.style, { transform: `scale(${pos.s})`, right: pos.x + 'px', bottom: pos.y + 'px' });
+}
+const save = () => { try { localStorage.setItem(key, JSON.stringify(pos)); } catch (e) {} };
+hud.onpointerdown = e => { audio && audio.resume(); drag = { x: e.clientX + pos.x, y: e.clientY + pos.y }; hud.setPointerCapture(e.pointerId); };
+hud.onpointermove = e => { if (drag) { pos.x = drag.x - e.clientX; pos.y = drag.y - e.clientY; apply(); } };
+hud.onpointerup = () => { drag = null; save(); };
+hud.onwheel = e => { pos.s += e.deltaY < 0 ? 0.05 : -0.05; apply(); save(); };
+hud.ondblclick = () => { pos = { ...base }; apply(); save(); };
+onresize = apply;
+apply(); welcome(); requestAnimationFrame(frame);
+
+/* mode cek: tambahkan ?debug=1 di link */
+if (q.has('debug')) {
+    const box = document.body.appendChild(document.createElement('div'));
+    box.id = 'dbg';
+    box.style.cssText = 'position:fixed;left:40%;top:40%;background:#000;color:#3f9;font:16px monospace;padding:8px;white-space:pre';
+    let frames = 0, data = 0;
+    const real = window.setRPM;
+    window.setRPM = v => { data++; real(v); };
+    const sen = { Left: '-', Right: '-' };
+    for (const side in sen) {
+        const fn = window['set' + side + 'Indicator'];
+        window['set' + side + 'Indicator'] = v => { sen[side] = JSON.stringify(v); fn(v); };
+    }
+    (function count() { frames++; requestAnimationFrame(count); })();
+    setInterval(() => {
+        box.textContent = `poln\ngambar/detik: ${frames}\ndata RPM/detik: ${data}\nlayar: ${innerWidth}x${innerHeight}\nsen kiri dikirim: ${sen.Left}\nsen kanan dikirim: ${sen.Right}`;
+        frames = data = 0;
+    }, 1000);
+}
+</script></body></html>
